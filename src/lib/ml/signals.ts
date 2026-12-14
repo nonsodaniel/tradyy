@@ -65,15 +65,42 @@ function computeOverall(scores: number[]): IndicatorSignal {
 }
 
 export function analyzeTechnicals(candles: OHLCVData[], symbol: string): TechnicalAnalysis {
-  const rsiPoints  = computeRSI(candles, 14);
-  const macdPoints = computeMACD(candles);
-  const bbPoints   = computeBollingerBands(candles, 20);
-  const { support, resistance } = computeSupportResistance(candles);
+  // Sort chronologically and strip candles with invalid/zero closes
+  const sorted = [...candles]
+    .filter((c) => c.close > 0 && isFinite(c.close) && isFinite(c.time))
+    .sort((a, b) => a.time - b.time);
+
+  // Deduplicate timestamps (keep last occurrence)
+  const seen = new Map<number, OHLCVData>();
+  for (const c of sorted) seen.set(c.time, c);
+  const validCandles = Array.from(seen.values());
+
+  if (validCandles.length < 15) {
+    // Not enough data — return a neutral placeholder
+    const last = candles[candles.length - 1] ?? { close: 0, low: 0, high: 0, volume: 0, time: 0 };
+    return {
+      symbol, currentRSI: 50,
+      rsiSignal:     { type: 'hold', score: 0, label: 'Insufficient Data' },
+      macdSignal:    { type: 'hold', score: 0, label: 'Insufficient Data' },
+      bbSignal:      { type: 'hold', score: 0, label: 'Insufficient Data' },
+      overallSignal: { type: 'hold', score: 0, label: 'Insufficient Data' },
+      trend: 'sideways', momentum: 0,
+      prediction: { nextPrice: last.close, confidence: 0, direction: 'up', percentageChange: 0 },
+      rsi: [], macd: [], bb: [],
+      support: last.low, resistance: last.high,
+      avgVolume: last.volume, volumeTrend: 'neutral',
+    };
+  }
+
+  const rsiPoints  = computeRSI(validCandles, 14);
+  const macdPoints = computeMACD(validCandles);
+  const bbPoints   = computeBollingerBands(validCandles, 20);
+  const { support, resistance } = computeSupportResistance(validCandles);
 
   const currentRSI  = rsiPoints[rsiPoints.length - 1]?.value  ?? 50;
   const currentMACD = macdPoints[macdPoints.length - 1];
   const currentBB   = bbPoints[bbPoints.length - 1];
-  const lastClose   = candles[candles.length - 1]?.close ?? 0;
+  const lastClose   = validCandles[validCandles.length - 1]?.close ?? 0;
 
   const rsiSignal  = classifyRSI(currentRSI);
   const macdSignal: IndicatorSignal = currentMACD
@@ -86,7 +113,7 @@ export function analyzeTechnicals(candles: OHLCVData[], symbol: string): Technic
   const overallSignal = computeOverall([rsiSignal.score, macdSignal.score, bbSignal.score]);
 
   // Trend: linear regression on last 20 closing prices
-  const recentCloses = candles.slice(-20).map((c) => c.close);
+  const recentCloses = validCandles.slice(-20).map((c) => c.close);
   const { slope, r2 } = computeLinearRegression(recentCloses);
   const slopeNorm = lastClose > 0 ? (slope / lastClose) * 100 : 0; // slope as % of price
 
@@ -101,7 +128,7 @@ export function analyzeTechnicals(candles: OHLCVData[], symbol: string): Technic
     lastClose > 0 ? ((nextPrice - lastClose) / lastClose) * 100 : 0;
 
   // Volume trend (recent 5 vs 20-period avg)
-  const volumes  = candles.slice(-20).map((c) => c.volume);
+  const volumes  = validCandles.slice(-20).map((c) => c.volume);
   const avgVolume = volumes.reduce((a, b) => a + b, 0) / volumes.length;
   const recentVol = volumes.slice(-5).reduce((a, b) => a + b, 0) / 5;
   const volumeTrend =

@@ -81,10 +81,17 @@ function AssetRow({ asset, rank, type }: { asset: AssetPrice; rank: number; type
           </div>
           <div className="text-xs" style={{ color: 'var(--muted-fg)' }}>mkt cap</div>
         </div>
-        {/* RSI + Signal — hidden on smaller screens */}
-        <div className="hidden xl:block ml-6 w-20">
-          <AssetRSI symbol={asset.symbol} id={asset.id} type={type} />
-        </div>
+        {/* RSI + Signal — only top 10 to avoid rate-limiting 50+ concurrent requests */}
+        {rank <= 10 && (
+          <div className="hidden xl:block ml-6 w-20">
+            <AssetRSI symbol={asset.symbol} id={asset.id} type={type} />
+          </div>
+        )}
+        {rank > 10 && (
+          <div className="hidden xl:block ml-6 w-20 text-right">
+            <span className="text-xs" style={{ color: 'var(--muted)' }}>—</span>
+          </div>
+        )}
       </div>
     </Link>
   );

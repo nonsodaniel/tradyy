@@ -57,7 +57,19 @@ export default function RSIChart({ data, height = 100 }: Props) {
       priceLineVisible: false,
     });
 
-    series.setData(data.map((d) => ({ time: d.time as unknown as string, value: d.value })));
+    // Sort chronologically, deduplicate timestamps, and filter NaN/invalid values
+    const seen = new Set<number>();
+    const cleanData = [...data]
+      .sort((a, b) => a.time - b.time)
+      .filter((d) => {
+        if (!isFinite(d.time) || !isFinite(d.value) || isNaN(d.value) || seen.has(d.time)) return false;
+        seen.add(d.time);
+        return true;
+      });
+
+    if (cleanData.length === 0) { chart.remove(); return; }
+
+    series.setData(cleanData.map((d) => ({ time: d.time as unknown as string, value: d.value })));
 
     // Overbought / oversold reference lines
     series.createPriceLine({ price: 70, color: 'rgba(239,68,68,0.55)',  lineWidth: 1, lineStyle: 2, axisLabelVisible: true,  title: 'OB 70' });

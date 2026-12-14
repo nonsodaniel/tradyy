@@ -1,3 +1,4 @@
+'use client';
 import clsx from 'clsx';
 import type { SignalType } from '@/types/indicators';
 
@@ -16,7 +17,8 @@ interface Props {
 }
 
 export default function SignalBadge({ signal, size = 'sm', showDot = false }: Props) {
-  const { label, classes } = CONFIG[signal];
+  const cfg = CONFIG[signal] ?? CONFIG['hold'];
+  const { label, classes } = cfg;
   return (
     <span
       className={clsx(
