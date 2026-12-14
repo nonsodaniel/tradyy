@@ -3,8 +3,10 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import { Card } from '@/components/ui/Card';
 import { PctBadge } from '@/components/ui/Badge';
+import SignalBadge from '@/components/indicators/SignalBadge';
 import { formatCompact } from '@/lib/formatters';
 import type { AssetPrice } from '@/types/asset';
+import type { TechnicalAnalysis } from '@/types/indicators';
 import clsx from 'clsx';
 import Link from 'next/link';
 
@@ -19,6 +21,26 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'commodity', label: 'Commodities' },
   { key: 'index', label: 'Indices' },
 ];
+
+function AssetRSI({ symbol, id, type }: { symbol: string; id: string; type: string }) {
+  const { data } = useSWR<TechnicalAnalysis>(
+    `/api/indicators?symbol=${symbol}&type=${type}&id=${id}`,
+    fetcher,
+    { refreshInterval: 120_000, revalidateOnFocus: false }
+  );
+  if (!data || 'error' in data) {
+    return <span className="text-xs" style={{ color: 'var(--muted)' }}>—</span>;
+  }
+  const color =
+    data.currentRSI >= 70 ? 'var(--down)' :
+    data.currentRSI <= 30 ? 'var(--up)'   : 'var(--muted)';
+  return (
+    <div className="text-right">
+      <div className="text-sm font-semibold num" style={{ color }}>{data.currentRSI.toFixed(0)}</div>
+      <SignalBadge signal={data.overallSignal.type} size="xs" />
+    </div>
+  );
+}
 
 function AssetRow({ asset, rank, type }: { asset: AssetPrice; rank: number; type: string }) {
   const href = type === 'crypto' ? `/asset/crypto/${asset.id}` : `/asset/${type}/${asset.id}`;
@@ -58,6 +80,10 @@ function AssetRow({ asset, rank, type }: { asset: AssetPrice; rank: number; type
             {asset.marketCap ? `$${formatCompact(asset.marketCap)}` : '—'}
           </div>
           <div className="text-xs" style={{ color: 'var(--muted-fg)' }}>mkt cap</div>
+        </div>
+        {/* RSI + Signal — hidden on smaller screens */}
+        <div className="hidden xl:block ml-6 w-20">
+          <AssetRSI symbol={asset.symbol} id={asset.id} type={type} />
         </div>
       </div>
     </Link>
@@ -124,6 +150,7 @@ export default function MarketsPage() {
           <span className="text-right">Price / 24h</span>
           <span className="hidden md:block text-right ml-6 w-24">Volume</span>
           <span className="hidden lg:block text-right ml-6 w-28">Mkt Cap</span>
+          <span className="hidden xl:block text-right ml-6 w-20">RSI / Signal</span>
         </div>
 
         {isLoading && !data

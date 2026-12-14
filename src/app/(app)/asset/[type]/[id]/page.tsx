@@ -7,6 +7,7 @@ import PriceChart from '@/components/charts/PriceChart';
 import { PctBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import NewsFeed from '@/components/news/NewsFeed';
+import TechnicalPanel from '@/components/indicators/TechnicalPanel';
 import { useWatchlistStore } from '@/store/watchlist';
 import { formatCurrency, formatCompact, formatPct } from '@/lib/formatters';
 import type { AssetPrice } from '@/types/asset';
@@ -108,9 +109,9 @@ export default function AssetPage({ params }: Props) {
         ))}
       </div>
 
-      {/* Chart + news */}
+      {/* Chart + technical + news */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        <div className="xl:col-span-2">
+        <div className="xl:col-span-2 space-y-5">
           <Card>
             <CardHeader>
               <CardTitle>Price Chart</CardTitle>
@@ -123,6 +124,7 @@ export default function AssetPage({ params }: Props) {
               defaultRange="1M"
             />
           </Card>
+          <TechnicalPanel symbol={symbol} type={type} id={id} />
         </div>
 
         <Card>

@@ -5,13 +5,34 @@ import useSWR from 'swr';
 import { useWatchlistStore } from '@/store/watchlist';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { PctBadge } from '@/components/ui/Badge';
+import SignalBadge from '@/components/indicators/SignalBadge';
 import { formatCurrency } from '@/lib/formatters';
 import { useHasMounted } from '@/hooks/useHasMounted';
 import { LoadingSkeleton } from '@/components/ui/Spinner';
 import type { AssetPrice } from '@/types/asset';
+import type { TechnicalAnalysis } from '@/types/indicators';
 import clsx from 'clsx';
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
+
+function WatchlistSignal({ symbol, priceData }: { symbol: string; priceData?: AssetPrice }) {
+  const type = priceData ? (
+    // Determine type from which price feed found this symbol
+    'id' in priceData && typeof priceData.id === 'string' && priceData.id !== priceData.symbol.toUpperCase()
+      ? 'crypto' : 'stock'
+  ) : 'stock';
+
+  const id = priceData?.id ?? symbol.toLowerCase();
+
+  const { data } = useSWR<TechnicalAnalysis>(
+    `/api/indicators?symbol=${symbol}&type=${type}&id=${id}`,
+    fetcher,
+    { refreshInterval: 120_000, revalidateOnFocus: false }
+  );
+
+  if (!data || 'error' in data) return null;
+  return <SignalBadge signal={data.overallSignal.type} size="xs" />;
+}
 
 export default function WatchlistPanel() {
   const mounted = useHasMounted();
@@ -117,6 +138,7 @@ export default function WatchlistPanel() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {price && <WatchlistSignal symbol={symbol} priceData={price} />}
               {price && <PctBadge value={price.priceChangePct24h} />}
               <button
                 onClick={() => remove(symbol)}
